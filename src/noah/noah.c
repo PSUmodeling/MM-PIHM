@@ -338,7 +338,7 @@ void SFlx(double dt, soil_struct *soil, lc_struct *lc, epconst_struct *epc, phys
 
     // Finally "plane parallel" snowpack effect following V. J. Linardini reference cited above. Note that dtot is
     // combined depth of snowdepth and thickness of first soil layer
-    dsoil = -0.5 * ps->zsoil[0];
+    dsoil = 0.5 * ps->soil_depth[0];
     if (ws->sneqv == 0.0)
     {
         ef->ssoil = df1 * (es->t1 - es->stc[0]) / dsoil;
@@ -453,14 +453,14 @@ void SFlx(double dt, soil_struct *soil, lc_struct *lc, epconst_struct *epc, phys
     //   ssoil<0: cool the surface  (day time)
     ef->ssoil *= -1.0;
 
-    ws->soilm = -1.0 * ws->smc[0] * ps->zsoil[0];
+    ws->soilm = 1.0 * ws->smc[0] * ps->soil_depth[0];
     for (k = 1; k < ps->nlayers; k++)
     {
-        ws->soilm += ws->smc[k] * (ps->zsoil[k - 1] - ps->zsoil[k]);
+        ws->soilm += ws->smc[k] * ps->soil_depth[k];
     }
 
-    soilwm = -1.0 * (soil->smcmax - soil->smcwlt) * ps->zsoil[0];
-    soilww = -1.0 * (ws->smc[0] - soil->smcwlt) * ps->zsoil[0];
+    soilwm = 1.0 * (soil->smcmax - soil->smcwlt) * ps->soil_depth[0];
+    soilww = 1.0 * (ws->smc[0] - soil->smcwlt) * ps->soil_depth[0];
 
     for (k = 0; k < ps->nlayers; k++)
     {
@@ -471,8 +471,8 @@ void SFlx(double dt, soil_struct *soil, lc_struct *lc, epconst_struct *epc, phys
     {
         for (k = 1; k < ps->nroot; k++)
         {
-            soilwm += (soil->smcmax - soil->smcwlt) * (ps->zsoil[k - 1] - ps->zsoil[k]);
-            soilww += (ws->smc[k] - soil->smcwlt) * (ps->zsoil[k - 1] - ps->zsoil[k]);
+            soilwm += (soil->smcmax - soil->smcwlt) * ps->soil_depth[k];
+            soilww += (ws->smc[k] - soil->smcwlt) * ps->soil_depth[k];
         }
     }
 
@@ -928,17 +928,17 @@ void HRT(double yy, double zz1, double dt, double df1, const soil_struct *soil, 
     hcpct = ws->swc[0] * CH2O + (1.0 - soil->smcmax) * csoil_loc + (soil->smcmax - ws->smc[0]) * CP + (ws->smc[0] - ws->swc[0]) * CICE;
 
     // Calc the matrix coefficients ai, bi, and ci for the top layer
-    ddz = 1.0 / (-0.5 * ps->zsoil[1]);
+    ddz = 1.0 / (0.5 * ps->soil_depth[0] + 0.5 * ps->soil_depth[1]);
     ai[0] = 0.0;
-    ci[0] = (df1 * ddz) / (ps->zsoil[0] * hcpct);
+    ci[0] = (df1 * ddz) / (-ps->soil_depth[0] * hcpct);
 
     // Calculate the vertical soil temp gradient btwn the 1st and 2nd soil layers. Then calculate the subsurface heat
     // flux. use the temp gradient and subsfc heat flux to calc "right-hand side tendency terms", or "rhsts," or top
     // soil layer.
-    bi[0] = -ci[0] + df1 / (0.5 * ps->zsoil[0] * ps->zsoil[0] * hcpct * zz1);
-    dtsdz = (es->stc[0] - es->stc[1]) / (-0.5 * ps->zsoil[1]);
-    ssoil = df1 * (es->stc[0] - yy) / (0.5 * ps->zsoil[0] * zz1);
-    denom = ps->zsoil[0] * hcpct;
+    bi[0] = -ci[0] + df1 / (0.5 * ps->soil_depth[0] * ps->soil_depth[0] * hcpct * zz1);
+    dtsdz = (es->stc[0] - es->stc[1]) / (0.5 * ps->soil_depth[0] + 0.5 * ps->soil_depth[1]);
+    ssoil = df1 * (es->stc[0] - yy) / (-0.5 * ps->soil_depth[0] * zz1);
+    denom = -ps->soil_depth[0] * hcpct;
 
     rhsts[0] = (df1 * dtsdz - ssoil) / denom;
 
@@ -998,14 +998,14 @@ void HRT(double yy, double zz1, double dt, double df1, const soil_struct *soil, 
             // Urban
             df1n = (lc->isurban) ? 3.24 : df1n;
 
-            denom = 0.5 * (ps->zsoil[kz - 1] - ps->zsoil[kz + 1]);
+            denom = 0.5 * (ps->soil_depth[kz] + ps->soil_depth[kz + 1]);
 
             // Calc the matrix coef, ci, after calc'ng its partial product
             dtsdz2 = (es->stc[kz] - es->stc[kz + 1]) / denom;
-            ddz2 = 2.0 / (ps->zsoil[kz - 1] - ps->zsoil[kz + 1]);
+            ddz2 = 2.0 / (ps->soil_depth[kz] + ps->soil_depth[kz + 1]);
 
             // If temperature averaging invoked (itavg = true; else skip) calculate temp at bottom of layer.
-            ci[kz] = -df1n * ddz2 / ((ps->zsoil[kz - 1] - ps->zsoil[kz]) * hcpct);
+            ci[kz] = -df1n * ddz2 / (ps->soil_depth[kz] * hcpct);
             if (itavg)
             {
                 tbk1 = TBnd(kz, ps->nlayers, es->stc[kz], es->stc[kz + 1], ps->zbot, ps->zsoil);
@@ -1036,7 +1036,7 @@ void HRT(double yy, double zz1, double dt, double df1, const soil_struct *soil, 
         }
 
         // Calculate rhsts for this layer after calc'ng a partial product.
-        denom = (ps->zsoil[kz] - ps->zsoil[kz - 1]) * hcpct;
+        denom = -ps->soil_depth[kz] * hcpct;
         rhsts[kz] = (df1n * dtsdz2 - df1k * dtsdz) / denom;
         qtot = -1.0 * denom * rhsts[kz];
 
@@ -1061,7 +1061,7 @@ void HRT(double yy, double zz1, double dt, double df1, const soil_struct *soil, 
         }
 
         // Calc matrix coefs, ai, and bi for this layer.
-        ai[kz] = -df1k * ddz / ((ps->zsoil[kz - 1] - ps->zsoil[kz]) * hcpct);
+        ai[kz] = -df1k * ddz / (ps->soil_depth[kz] * hcpct);
         bi[kz] = -(ai[kz] + ci[kz]);
 
         // Reset values of df1, dtsdz, ddz, and tbk for loop to next soil layer.
@@ -1192,7 +1192,7 @@ void NoPac(double dt, double t24, const soil_struct *soil, const lc_struct *lc, 
     yynum = ef->fdown - ps->emissi * SIGMA * t24;
     yy = es->sfctmp + (yynum / ps->rch + es->th2 - es->sfctmp - ps->beta * ps->epsca) / ps->rr;
 
-    zz1 = df1 / (-0.5 * ps->zsoil[0] * ps->rch * ps->rr) + 1.0;
+    zz1 = df1 / (0.5 * ps->soil_depth[0] * ps->rch * ps->rr) + 1.0;
 
     ShFlx(dt, yy, zz1, df1, soil, lc, ps, ws, es);
 
@@ -1200,7 +1200,7 @@ void NoPac(double dt, double t24, const soil_struct *soil, const lc_struct *lc, 
     es->t1 = (yy + (zz1 - 1.0) * es->stc[0]) / zz1;
 
     // Calculate surface soil heat flux
-    ef->ssoil = df1 * (es->stc[0] - es->t1) / (0.5 * ps->zsoil[0]);
+    ef->ssoil = df1 * (es->stc[0] - es->t1) / (-0.5 * ps->soil_depth[0]);
 
     // Set flx1 and flx3 (snopack phase change heat fluxes) to zero since they are not used here in SnoPac. flx2
     // (freezing rain heat flux) was similarly initialized in the Penman routine.
@@ -1577,7 +1577,7 @@ void SnoPac(int snowng, double dt, double t24, double prcpf, double df1, const s
         }
     }
 
-    dsoil = -0.5 * ps->zsoil[0];
+    dsoil = 0.5 * ps->soil_depth[0];
     dtot = ps->snowh + dsoil;
     denom = 1.0 + df1 / (dtot * ps->rr * ps->rch);
 
@@ -1705,7 +1705,7 @@ void SnoPac(int snowng, double dt, double t24, double prcpf, double df1, const s
     // computed in ShFlx will effectively be the flux at the snow top surface. t11 is a dummy argument so we will not
     // use the skin temp value as revised by ShFlx.
     zz1 = 1.0;
-    yy = es->stc[0] - 0.5 * ef->ssoil * ps->zsoil[0] * zz1 / df1;
+    yy = es->stc[0] + 0.5 * ef->ssoil * ps->soil_depth[0] * zz1 / df1;
 
     // ShFlx will calc/update the soil temps
     ShFlx(dt, yy, zz1, df1, soil, lc, ps, ws, es);
@@ -1895,10 +1895,10 @@ void SRT(const soil_struct *soil, double rhstt[], double sice[], double ai[], do
     }
 
     // Calculate infiltration reduction factor due to frozen soil
-    dice = -ps->zsoil[0] * sice[0];
+    dice = ps->soil_depth[0] * sice[0];
     for (kz = 1; kz < ps->nlayers; kz++)
     {
-        dice += (ps->zsoil[kz - 1] - ps->zsoil[kz]) * sice[kz];
+        dice += ps->soil_depth[kz - 1] * sice[kz];
     }
 
     ps->fcr = 1.0;
@@ -1926,31 +1926,31 @@ void SRT(const soil_struct *soil, double rhstt[], double sice[], double ai[], do
 
     mxsmc = ws->swc[0];
 
-    dsmdz = (ws->swc[0] - ws->swc[1]) / (-0.5 * ps->zsoil[1]);
+    dsmdz = (ws->swc[0] - ws->swc[1]) / (0.5 * ps->soil_depth[0] + 0.5 * ps->soil_depth[1]);
 
     WDfCnd(mxsmc, sicemax, soil, &wdf, &wcnd);
 
     // Calc the matrix coefficients ai, bi, and ci for the top layer
-    ddz = 1.0 / (-0.5 * ps->zsoil[1]);
+    ddz = 1.0 / (0.5 * ps->soil_depth[0] + 0.5 * ps->soil_depth[1]);
     ai[0] = 0.0;
-    bi[0] = wdf * ddz / (-ps->zsoil[0]);
+    bi[0] = wdf * ddz / ps->soil_depth[0];
     ci[0] = -bi[0];
     // Calc rhstt for the top layer after calc'ng the vertical soil moisture gradient btwn the top and next to top
     // layers.
-    rhstt[0] = (wdf * dsmdz + wcnd - pddum + wf->edir + wf->et[0]) / ps->zsoil[0];
+    rhstt[0] = (wdf * dsmdz + wcnd - pddum + wf->edir + wf->et[0]) / (-ps->soil_depth[0]);
 
-    rhstt[0] += wf->runoff2_lyr[0] / ps->zsoil[0];
+    rhstt[0] += wf->runoff2_lyr[0] / (-ps->soil_depth[0]);
 
     // Loop thru the remaining soil layers, repeating the abv process
     // Initialize ddz2
     ddz2 = 0.0;
     for (kz = 1; kz < ps->nlayers; kz++)
     {
-        denom2 = ps->zsoil[kz - 1] - ps->zsoil[kz];
+        denom2 = ps->soil_depth[kz];
         if (kz < ps->nlayers - 1)
         {
             mxsmc2 = ws->swc[kz];
-            denom = ps->zsoil[kz - 1] - ps->zsoil[kz + 1];
+            denom = ps->soil_depth[kz] + ps->soil_depth[kz + 1];
             dsmdz2 = (ws->swc[kz] - ws->swc[kz + 1]) / (denom * 0.5);
             WDfCnd(mxsmc2, sicemax, soil, &wdf2, &wcnd2);
             // Calc some partial products for later use in calc'ng rhstt
