@@ -965,8 +965,8 @@ void HRT(double yy, double zz1, double dt, double df1, const soil_struct *soil, 
 
         if (sice > 0.0 || es->stc[0] < TFREEZ || tsurf < TFREEZ || tbk < TFREEZ)
         {
-            tavg = TmpAvg(0, tsurf, es->stc[0], tbk, ps->zsoil);
-            SnkSrc(0, dt, qtot, tavg, ws->smc[0], ps->zsoil, soil, &tsnsr, &ws->swc[0]);
+            tavg = TmpAvg(0, tsurf, es->stc[0], tbk, ps->soil_depth);
+            SnkSrc(0, dt, qtot, tavg, ws->smc[0], ps->soil_depth, soil, &tsnsr, &ws->swc[0]);
             rhsts[0] -= tsnsr / denom;
         }
     }
@@ -974,7 +974,7 @@ void HRT(double yy, double zz1, double dt, double df1, const soil_struct *soil, 
     {
         if (sice > 0.0 || es->stc[0] < TFREEZ)
         {
-            SnkSrc(0, dt, qtot, es->stc[0], ws->smc[0], ps->zsoil, soil, &tsnsr, &ws->swc[0]);
+            SnkSrc(0, dt, qtot, es->stc[0], ws->smc[0], ps->soil_depth, soil, &tsnsr, &ws->swc[0]);
             rhsts[0] -= tsnsr / denom;
         }   // This ends section for top soil layer.
     }
@@ -1044,10 +1044,10 @@ void HRT(double yy, double zz1, double dt, double df1, const soil_struct *soil, 
 
         if (itavg)
         {
-            tavg = TmpAvg(kz, tbk, es->stc[kz], tbk1, ps->zsoil);
+            tavg = TmpAvg(kz, tbk, es->stc[kz], tbk1, ps->soil_depth);
             if (sice > 0.0 || es->stc[kz] < TFREEZ || tbk < TFREEZ || tbk1 < TFREEZ)
             {
-                SnkSrc(kz, dt, qtot, tavg, ws->smc[kz], ps->zsoil, soil, &tsnsr, &ws->swc[kz]);
+                SnkSrc(kz, dt, qtot, tavg, ws->smc[kz], ps->soil_depth, soil, &tsnsr, &ws->swc[kz]);
                 rhsts[kz] = rhsts[kz] - tsnsr / denom;
             }
         }
@@ -1055,7 +1055,7 @@ void HRT(double yy, double zz1, double dt, double df1, const soil_struct *soil, 
         {
             if (sice > 0.0 || es->stc[kz] < TFREEZ)
             {
-                SnkSrc(kz, dt, qtot, es->stc[kz], ws->smc[kz], ps->zsoil, soil, &tsnsr, &ws->swc[kz]);
+                SnkSrc(kz, dt, qtot, es->stc[kz], ws->smc[kz], ps->soil_depth, soil, &tsnsr, &ws->swc[kz]);
                 rhsts[kz] = rhsts[kz] - tsnsr / denom;
             }
         }
@@ -1431,7 +1431,7 @@ double SnFrac(double sneqv, double snup, double salp)
 }
 
 // Calculate sink/source term of the thermal diffusion equation. (swc) is available liquid water.
-void SnkSrc(int kz, double dt, double qtot, double tavg, double smc, const double zsoil[], const soil_struct *soil, double *tsnsr, double *swc)
+void SnkSrc(int kz, double dt, double qtot, double tavg, double smc, const double soil_depth[], const soil_struct *soil, double *tsnsr, double *swc)
 {
     double          dz;
     double          freew;
@@ -1439,7 +1439,7 @@ void SnkSrc(int kz, double dt, double qtot, double tavg, double smc, const doubl
 
     double          DH2O = 1.0000E3;
 
-    dz = (0 == kz) ? -zsoil[0] : zsoil[kz - 1] - zsoil[kz];
+    dz = soil_depth[kz];
 
     // Via function FrH2O, compute potential or 'equilibrium' unfrozen supercooled free water for given soil type and
     // soil layer temperature.
@@ -2136,7 +2136,7 @@ double TDfCnd(double smc, double qz, double smcmax, double smcmin, double swc)
 // Calculate soil layer average temperature (tavg) in freezing/thawing layer using up, down, and middle layer
 // temperatures (tup, tdn, tm), where tup is at top boundary of layer, tdn is at bottom boundary of layer. Tm is layer
 // prognostic state temperature.
-double TmpAvg(int kz, double tup, double tm, double tdn, const double zsoil[])
+double TmpAvg(int kz, double tup, double tm, double tdn, const double soil_depth[])
 {
     double          dz;
     double          dzh;
@@ -2145,7 +2145,7 @@ double TmpAvg(int kz, double tup, double tm, double tdn, const double zsoil[])
     double          xup;
     double          tavg;
 
-    dz = (kz == 0) ? -zsoil[0] : zsoil[kz - 1] - zsoil[kz];
+    dz = soil_depth[kz];
 
     dzh = dz * 0.5;
 
